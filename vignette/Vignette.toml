@@ -1,0 +1,13 @@
+# The vignette of PiTables.jl, shown in Package Vignettes once the package is installed.
+article = ""
+author = "Antonio Saragga Seabra"
+citation = ""
+description = "Pivot tables of any Tables.jl table or DuckDB query, in a standalone page that works offline in any browser, laid out with the mouse, with tables, heatmaps and charts drawn by ECharts"
+license = "MIT"
+method = "Interactive pivot tables"
+package = "PiTables"
+repository = "https://github.com/Trumpingtons/PiTables.jl"
+source = "PiTables.tex"
+title = "PiTables: interactive pivot tables in Julia"
+topic = "Pivot Tables"
+version = "0.1.1"

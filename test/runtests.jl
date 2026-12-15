@@ -1,5 +1,6 @@
 using PiTables
 using Dates
+using DuckDB
 using JSON
 using Test
 
@@ -34,7 +35,7 @@ end
 			"rows" => ["class"], "cols" => ["survived"], "vals" => ["fare"], "aggregator" => "Average",
 			"renderer" => "Bar Chart", "hidden" => [], "inclusions" => Dict(), "exclusions" => Dict("class" => ["2"]),
 			"rowOrder" => "key_a_to_z", "colOrder" => "key_a_to_z", "totals" => false, "menuLimit" => 500,
-			"unusedAttrsVertical" => 85,
+			"unusedAttrsVertical" => 85, "preaggregated" => false, "hiddenFromDragDrop" => [], "hiddenFromAggregators" => [],
 		)
 		@test occursin("<title>Fares</title>", text)
 		@test sprint(show, MIME("text/plain"), page) == "PivotTable \"Fares\": 4 rows of 5 columns; Average, Bar Chart"
@@ -78,5 +79,37 @@ end
 		@test sort(readdir(joinpath(folder, "pitables_assets"))) ==
 			["echarts.min.js", "jquery-ui.min.js", "jquery.min.js", "licenses", "pitables.css", "pitables.js", "pivot.min.css", "pivot.min.js"]
 		@test length(readdir(joinpath(folder, "pitables_assets", "licenses"))) == 5
+	end
+
+	@testset "Tables of DuckDB, reduced to groups" begin
+		db = DuckDB.DB()
+		DuckDB.DBInterface.execute(db, "CREATE TABLE shop (region VARCHAR, year INTEGER, sales DOUBLE, units INTEGER)")
+		DuckDB.DBInterface.execute(db, """INSERT INTO shop VALUES ('North', 2020, 10, 1), ('North', 2020, 14, 3),
+			('North', 2021, 6, NULL), ('South', 2020, 1, 2), ('South', 2020, NULL, 5)""")
+		page = pivot_table(db, "shop"; rows = ["region"], cols = ["year"], vals = ["units"], aggregator = "Sample Variance")
+		text = PiTables.html(page)
+		data = script_json(text, "pitables-data")
+		# Each group by hand: its rows, then for sales and for units the count, sum, mean, sum of squared deviations
+		# from the mean, minimum and maximum of the values that are not missing
+		@test data[1] == ["region", "year", "sales", "units", "pitables:n",
+			"pitables:count:sales", "pitables:sum:sales", "pitables:mean:sales", "pitables:m2:sales", "pitables:min:sales", "pitables:max:sales",
+			"pitables:count:units", "pitables:sum:units", "pitables:mean:units", "pitables:m2:units", "pitables:min:units", "pitables:max:units"]
+		@test sort(data[2:end]; by = row -> (row[1], row[2])) == [
+			["North", 2020, "", "", 2, 2, 24, 12, 8, 10, 14, 2, 4, 2, 2, 1, 3],
+			["North", 2021, "", "", 1, 1, 6, 6, 0, 6, 6, 0, "missing", "missing", "missing", "missing", "missing"],
+			["South", 2020, "", "", 2, 1, 1, 1, 0, 1, 1, 2, 7, 3.5, 4.5, 2, 5],
+		]
+		options = script_json(text, "pitables-options")
+		@test (options["preaggregated"], options["hiddenFromDragDrop"], options["hiddenFromAggregators"], options["hidden"][1:2]) ==
+			(true, ["sales", "units"], ["region", "year"], ["pitables:n", "pitables:count:sales"])
+		# A query in place of a table, its dimensions and measures named
+		query = pivot_table(db, "SELECT * FROM shop WHERE year = 2020"; dimensions = ["region"], measures = ["sales"])
+		@test sort(script_json(PiTables.html(query), "pitables-data")[2:end]) ==
+			[["North", "", 2, 2, 24, 12, 8, 10, 14], ["South", "", 2, 1, 1, 1, 0, 1, 1]]
+		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], vals = ["sales"], aggregator = "Median")
+		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], vals = ["region"], aggregator = "Sum")
+		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], cols = ["year"], max_groups = 2)
+		@test_throws ArgumentError pivot_table(db, "shop"; dimensions = ["region"], measures = ["region"])
+		DuckDB.close(db)
 	end
 end

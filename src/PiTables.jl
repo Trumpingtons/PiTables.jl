@@ -108,41 +108,55 @@ page = pivot_table(table; rows = ["class"], cols = ["sex"], vals = ["survived"],
 save_html(page, "survival.html")
 ```
 """
-function pivot_table(table; rows = String[], cols = String[], vals = String[], aggregator::AbstractString = "Count",
-		renderer::AbstractString = "Table", title::AbstractString = "Pivot Table", source::AbstractString = "",
-		hidden = String[], inclusions = Dict{String, Vector{String}}(), exclusions = Dict{String, Vector{String}}(),
-		row_order::AbstractString = "key_a_to_z", col_order::AbstractString = "key_a_to_z", totals::Bool = true,
-		menu_limit::Integer = 500, missing_label::AbstractString = "missing")
+function pivot_table(table; kwargs...)
 	Tables.istable(table) || throw(ArgumentError("pivot_table: the argument is not a Tables.jl table"))
 	columns = Tables.columns(table)
 	names = [string(name) for name in Tables.columnnames(columns)]
+	assemble(names, [Tables.getcolumn(columns, Symbol(name)) for name in names]; kwargs...)
+end
+
+"""
+The page of a pivot table from its columns: `names` and the values of each column in `data`. `internal` are columns
+the page reads but never shows, and `layout` further options of PivotTable.js, as the pivot tables of a DuckDB query
+set them; `aggregators` are those allowed, with the columns each takes.
+"""
+function assemble(names::Vector{String}, data::AbstractVector; rows = String[], cols = String[], vals = String[],
+		aggregator::AbstractString = "Count", renderer::AbstractString = "Table", title::AbstractString = "Pivot Table",
+		source::AbstractString = "", hidden = String[], inclusions = Dict{String, Vector{String}}(),
+		exclusions = Dict{String, Vector{String}}(), row_order::AbstractString = "key_a_to_z",
+		col_order::AbstractString = "key_a_to_z", totals::Bool = true, menu_limit::Integer = 500,
+		missing_label::AbstractString = "missing", aggregators::AbstractDict = AGGREGATORS,
+		internal::Vector{String} = String[], layout::AbstractDict = Dict{String, Any}())
 	isempty(names) && throw(ArgumentError("pivot_table: the table has no columns"))
 	allunique(names) || throw(ArgumentError("pivot_table: the column names are not unique"))
+	visible = filter(!in(internal), names)
 	known(list, what) = begin
 		strings = [string(name) for name in list]
 		for name in strings
-			name in names || throw(ArgumentError("pivot_table: $what names \"$name\", which is not a column of the table; the columns are $(join(names, ", "))"))
+			name in visible || throw(ArgumentError("pivot_table: $what names \"$name\", which is not a column of the table; the columns are $(join(visible, ", "))"))
 		end
 		strings
 	end
 	rows_, cols_, vals_, hidden_ = known(rows, "rows"), known(cols, "cols"), known(vals, "vals"), known(hidden, "hidden")
-	haskey(AGGREGATORS, aggregator) || throw(ArgumentError("pivot_table: there is no aggregator \"$aggregator\"; the aggregators are $(join(sort!(collect(keys(AGGREGATORS))), ", "))"))
-	needed = AGGREGATORS[aggregator]
+	haskey(aggregators, aggregator) || throw(ArgumentError("pivot_table: there is no aggregator \"$aggregator\" for this table; the aggregators are $(join(sort!(collect(keys(aggregators))), ", "))"))
+	needed = aggregators[aggregator]
 	length(vals_) == needed || throw(ArgumentError("pivot_table: the aggregator \"$aggregator\" takes $needed column$(needed == 1 ? "" : "s") in vals, and vals has $(length(vals_))"))
 	renderer in RENDERERS || throw(ArgumentError("pivot_table: there is no renderer \"$renderer\"; the renderers are $(join(RENDERERS, ", "))"))
 	row_order in ORDERS || throw(ArgumentError("pivot_table: row_order is one of $(join(ORDERS, ", "))"))
 	col_order in ORDERS || throw(ArgumentError("pivot_table: col_order is one of $(join(ORDERS, ", "))"))
 	menu_limit > 0 || throw(ArgumentError("pivot_table: menu_limit must be positive"))
 	filters(dict, what) = Dict{String, Vector{String}}(only(known([key], what)) => [cell_text(value, missing_label) for value in values] for (key, values) in dict)
-	data = [[cell(value, missing_label) for value in Tables.getcolumn(columns, Symbol(name))] for name in names]
-	n = isempty(data) ? 0 : length(first(data))
-	records = [Any[data[j][i] for j in eachindex(names)] for i in 1:n]
+	cells = [[cell(value, missing_label) for value in column] for column in data]
+	n = isempty(cells) ? 0 : length(first(cells))
+	all(column -> length(column) == n, cells) || throw(ArgumentError("pivot_table: the columns are not all as long"))
+	records = [Any[cells[j][i] for j in eachindex(names)] for i in 1:n]
 	options = Dict{String, Any}(
 		"rows" => rows_, "cols" => cols_, "vals" => vals_, "aggregator" => String(aggregator), "renderer" => String(renderer),
-		"hidden" => hidden_, "inclusions" => filters(inclusions, "inclusions"), "exclusions" => filters(exclusions, "exclusions"),
+		"hidden" => vcat(hidden_, internal), "inclusions" => filters(inclusions, "inclusions"), "exclusions" => filters(exclusions, "exclusions"),
 		"rowOrder" => String(row_order), "colOrder" => String(col_order), "totals" => totals, "menuLimit" => Int(menu_limit),
-		"unusedAttrsVertical" => 85,
+		"unusedAttrsVertical" => 85, "preaggregated" => false, "hiddenFromDragDrop" => String[], "hiddenFromAggregators" => String[],
 	)
+	merge!(options, layout)
 	PivotTable(String(title), String(source), names, records, options)
 end
 

@@ -249,13 +249,171 @@
 	};
 	$.pivotUtilities.echarts_renderers = echartsRenderers;
 
+	// Aggregators of a table that DuckDB has already reduced to one row per group: each row holds, for the group, its
+	// number of rows in "pitables:n" and, for each measure m, "pitables:count:m" (its values that are not missing),
+	// "pitables:sum:m", "pitables:mean:m", "pitables:m2:m" (the sum of squared deviations from the mean),
+	// "pitables:min:m" and "pitables:max:m". The groups of a cell are combined exactly: counts and sums add, and means
+	// and sums of squares merge as Chan, Golub and LeVeque give them, so that each cell is what the rows would give.
+	function preaggregatedAggregators() {
+		var format = $.pivotUtilities.numberFormat;
+		var usFmt = format();
+		var usFmtInt = format({ digitsAfterDecimal: 0 });
+		var usFmtPct = format({ digitsAfterDecimal: 1, scaler: 100, suffix: '%' });
+		var tpl = $.pivotUtilities.aggregatorTemplates;
+
+		function number(record, key) {
+			var value = parseFloat(record[key]);
+			return isNaN(value) ? null : value;
+		}
+
+		function count(formatter) {
+			return function () {
+				return function () {
+					return {
+						n: 0,
+						push: function (record) {
+							this.n += number(record, 'pitables:n') || 0;
+						},
+						value: function () {
+							return this.n;
+						},
+						format: formatter || usFmtInt,
+						numInputs: 0
+					};
+				};
+			};
+		}
+
+		function sum(formatter) {
+			return function (arg) {
+				var measure = arg[0];
+				return function () {
+					return {
+						sum: 0,
+						push: function (record) {
+							this.sum += number(record, 'pitables:sum:' + measure) || 0;
+						},
+						value: function () {
+							return this.sum;
+						},
+						format: formatter || usFmt,
+						numInputs: measure != null ? 0 : 1
+					};
+				};
+			};
+		}
+
+		// The count, mean and sum of squared deviations of the values of a cell, merged group by group
+		function moments(mode, formatter) {
+			return function (arg) {
+				var measure = arg[0];
+				return function () {
+					return {
+						n: 0,
+						mean: 0,
+						m2: 0,
+						push: function (record) {
+							var n = number(record, 'pitables:count:' + measure) || 0;
+							if (n === 0) {
+								return;
+							}
+							var mean = number(record, 'pitables:mean:' + measure);
+							var m2 = number(record, 'pitables:m2:' + measure) || 0;
+							var total = this.n + n;
+							var delta = mean - this.mean;
+							this.mean += delta * n / total;
+							this.m2 += m2 + delta * delta * this.n * n / total;
+							this.n = total;
+						},
+						value: function () {
+							if (mode === 'mean') {
+								return this.n === 0 ? NaN : this.mean;
+							}
+							if (this.n <= 1) {
+								return 0;
+							}
+							return mode === 'var' ? this.m2 / (this.n - 1) : Math.sqrt(this.m2 / (this.n - 1));
+						},
+						format: formatter || usFmt,
+						numInputs: measure != null ? 0 : 1
+					};
+				};
+			};
+		}
+
+		function extreme(mode, formatter) {
+			return function (arg) {
+				var measure = arg[0];
+				return function () {
+					return {
+						value_: null,
+						push: function (record) {
+							var x = number(record, 'pitables:' + mode + ':' + measure);
+							if (x !== null && (this.value_ === null || (mode === 'min' ? x < this.value_ : x > this.value_))) {
+								this.value_ = x;
+							}
+						},
+						value: function () {
+							return this.value_;
+						},
+						format: function (x) {
+							return x === null ? '' : (formatter || usFmt)(x);
+						},
+						numInputs: measure != null ? 0 : 1
+					};
+				};
+			};
+		}
+
+		function sumOverSum(formatter) {
+			return function (arg) {
+				var numerator = arg[0];
+				var denominator = arg[1];
+				return function () {
+					return {
+						numerator: 0,
+						denominator: 0,
+						push: function (record) {
+							this.numerator += number(record, 'pitables:sum:' + numerator) || 0;
+							this.denominator += number(record, 'pitables:sum:' + denominator) || 0;
+						},
+						value: function () {
+							return this.numerator / this.denominator;
+						},
+						format: formatter || usFmt,
+						numInputs: numerator != null && denominator != null ? 0 : 2
+					};
+				};
+			};
+		}
+
+		return {
+			'Count': count(),
+			'Sum': sum(),
+			'Integer Sum': sum(usFmtInt),
+			'Average': moments('mean'),
+			'Sample Variance': moments('var'),
+			'Sample Standard Deviation': moments('stdev'),
+			'Minimum': extreme('min'),
+			'Maximum': extreme('max'),
+			'Sum over Sum': sumOverSum(),
+			'Sum as Fraction of Total': tpl.fractionOf(sum(), 'total', usFmtPct),
+			'Sum as Fraction of Rows': tpl.fractionOf(sum(), 'row', usFmtPct),
+			'Sum as Fraction of Columns': tpl.fractionOf(sum(), 'col', usFmtPct),
+			'Count as Fraction of Total': tpl.fractionOf(count(), 'total', usFmtPct),
+			'Count as Fraction of Rows': tpl.fractionOf(count(), 'row', usFmtPct),
+			'Count as Fraction of Columns': tpl.fractionOf(count(), 'col', usFmtPct)
+		};
+	}
+
 	function readJson(id) {
 		return JSON.parse(document.getElementById(id).textContent);
 	}
 
-	// The options of PivotTable.js from those of the page, with the totals shown or not
+	// The options of PivotTable.js from those of the page, with the totals shown or not, and for a table DuckDB has
+	// reduced to groups, the aggregators that combine them
 	function pivotOptions(settings, renderers, totals) {
-		return {
+		var options = {
 			rows: settings.rows,
 			cols: settings.cols,
 			vals: settings.vals,
@@ -269,8 +427,14 @@
 			colOrder: settings.colOrder,
 			menuLimit: settings.menuLimit,
 			unusedAttrsVertical: settings.unusedAttrsVertical,
+			hiddenFromAggregators: settings.hiddenFromAggregators || [],
+			hiddenFromDragDrop: settings.hiddenFromDragDrop || [],
 			rendererOptions: { table: { rowTotals: totals, colTotals: totals } }
 		};
+		if (settings.preaggregated) {
+			options.aggregators = preaggregatedAggregators();
+		}
+		return options;
 	}
 
 	function start() {

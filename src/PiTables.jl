@@ -52,7 +52,57 @@ const RENDERERS = [
 	"Table", "Table Barchart", "Heatmap", "Row Heatmap", "Col Heatmap",
 	"Bar Chart", "Stacked Bar Chart", "Horizontal Bar Chart", "Horizontal Stacked Bar Chart",
 	"Line Chart", "Area Chart", "Scatter Chart", "Multiple Pie Chart",
+	"Treemap", "Sunburst", "Calendar Heatmap", "Box Plot", "Choropleth Map",
 ]
+
+"""
+The maps that ship with PiTables, for `map`, from Natural Earth's boundaries, matched by name or code: the countries of
+the world (`:world`, at 1:110m), of a part of it at 1:50m (`:europe`, with Turkey and the Caucasus; `:asia`, with
+Russia; `:africa`; `:oceania`, Australia, New Zealand and the islands of the Pacific; `:north_america`;
+`:central_america`, with the Caribbean; `:south_america`), the states of the United States (`:us_states`), and
+the first-level divisions of eleven countries, at 1:10m: the regions of the United Kingdom (`:uk`, its 12 statistical
+regions, ITL 1 and NUTS 1), the regions of France (`:france`, with the 5 overseas regions beside the mainland) and of
+Italy (`:italy`), the states of Germany (`:germany`), Australia (`:australia`), Brazil (`:brazil`) and India
+(`:india`, with its union territories), the federal subjects of Russia (`:russia`), the provinces of China (`:china`)
+and Canada (`:canada`, with its territories), and the prefectures of Japan (`:japan`). A division is found by its
+English name, its name in the country's language, other names it is known by, and its ISO 3166-2 code.
+"""
+const MAPS = Dict(:world => "world.geojson", :us_states => "us_states.geojson", :europe => "europe.geojson",
+	:asia => "asia.geojson", :africa => "africa.geojson", :oceania => "oceania.geojson",
+	:north_america => "north_america.geojson", :central_america => "central_america.geojson",
+	:south_america => "south_america.geojson", :uk => "uk.geojson", :france => "france.geojson",
+	:germany => "germany.geojson", :italy => "italy.geojson", :russia => "russia.geojson", :china => "china.geojson",
+	:japan => "japan.geojson", :india => "india.geojson", :canada => "canada.geojson", :australia => "australia.geojson",
+	:brazil => "brazil.geojson")
+
+# The height of a degree of latitude against one of longitude on each map, near the cosine of its middle latitude; the
+# maps of parts of the world are clipped to their frames, which they then fill. The longitudes of Oceania and Russia run
+# past 180 degrees, as their files have them, so that each is in one piece
+const MAP_VIEWS = Dict(
+	:world => Dict("aspectScale" => 0.75), :us_states => Dict("aspectScale" => 0.79),
+	:europe => Dict("aspectScale" => 0.62), :asia => Dict("aspectScale" => 0.82), :africa => Dict("aspectScale" => 1.0),
+	:oceania => Dict("aspectScale" => 0.92), :north_america => Dict("aspectScale" => 0.65),
+	:central_america => Dict("aspectScale" => 0.94), :south_america => Dict("aspectScale" => 0.94),
+	:uk => Dict("aspectScale" => 0.6), :france => Dict("aspectScale" => 0.7), :germany => Dict("aspectScale" => 0.63),
+	:italy => Dict("aspectScale" => 0.75), :russia => Dict("aspectScale" => 0.55), :china => Dict("aspectScale" => 0.82),
+	:japan => Dict("aspectScale" => 0.82), :india => Dict("aspectScale" => 0.93), :canada => Dict("aspectScale" => 0.55),
+	:australia => Dict("aspectScale" => 0.89), :brazil => Dict("aspectScale" => 0.97),
+)
+
+# Places far from the rest of their map, moved beside it as maps of their countries show them: Alaska and Hawaii, and
+# the overseas regions of France, in a column west of Brittany
+const MAP_AREAS = Dict(
+	:us_states => Dict("Alaska" => Dict("left" => -131, "top" => 25, "width" => 15), "Hawaii" => Dict("left" => -110, "top" => 28, "width" => 5)),
+	:france => Dict("Guadeloupe" => Dict("left" => -11, "top" => 50, "width" => 1.8), "Martinique" => Dict("left" => -10.6, "top" => 48.3, "width" => 1),
+		"French Guiana" => Dict("left" => -11.2, "top" => 45, "width" => 2.2), "Réunion" => Dict("left" => -10.8, "top" => 43.3, "width" => 1.3),
+		"Mayotte" => Dict("left" => -10.6, "top" => 41.6, "width" => 0.9)),
+)
+
+"""
+The parts of a column of dates that the page derives as columns of their own, named as `"date (Year)"`: the year
+(`2024`), the quarter (`2024-Q1`), the month (`2024-03`), the month of the year (`Mar`) and the weekday (`Mon`).
+"""
+const DATE_PARTS = ["Year", "Quarter", "Month", "Month of Year", "Weekday"]
 
 """The orders of the rows and columns of PivotTable.js: by key, or by the value of the totals."""
 const ORDERS = ["key_a_to_z", "value_a_to_z", "value_z_to_a"]
@@ -75,7 +125,8 @@ end
     pivot_table(table; rows = String[], cols = String[], vals = String[], aggregator = "Count",
                 renderer = "Table", title = "Pivot Table", source = "", hidden = String[],
                 inclusions = Dict(), exclusions = Dict(), row_order = "key_a_to_z",
-                col_order = "key_a_to_z", totals = true, menu_limit = 500, missing_label = "missing")
+                col_order = "key_a_to_z", totals = true, menu_limit = 500, missing_label = "missing",
+                date_parts = PiTables.DATE_PARTS, map = nothing)
 
 A pivot table of `table`, any Tables.jl table, starting with the layout given; in the page, the columns are dragged
 between the rows, the columns and the list of unused columns, and the aggregator, the values and the renderer chosen
@@ -94,6 +145,26 @@ from menus.
 - `totals`: whether the table shows its totals, which a box on the page switches.
 - `menu_limit`: the most values a column's filter menu lists.
 - `missing_label`: the text a `missing` value shows as; it counts as no number in sums and averages.
+- `date_parts`: the parts of each column of `Date` or `DateTime` values that the page adds as columns of its own,
+  named as `"date (Year)"`, which `rows`, `cols` and the filters can name: some of `PiTables.DATE_PARTS`, `"Year"`,
+  `"Quarter"`, `"Month"`, `"Month of Year"` and `"Weekday"`, or none.
+
+The renderers `"Treemap"` and `"Sunburst"` nest the rows, then the columns, sized by the cells' values, which add up as
+counts and sums do; `"Calendar Heatmap"` colours each day of a column of dates put alone in the columns or the rows;
+`"Box Plot"` shows the values of the column of the aggregator in each row, one box for each column key.
+
+- `map`: the boundaries of a `"Choropleth Map"`, which colours each place by its total: `:world`, `:europe`,
+  `:asia`, `:africa`, `:oceania`, `:north_america`, `:central_america`, `:south_america`, `:us_states`, or the
+  divisions of `:uk`, `:france`, `:germany`, `:italy`, `:russia`, `:china`, `:japan`, `:india`, `:canada`,
+  `:australia` or `:brazil` (see
+  `PiTables.MAPS`), the path of a GeoJSON file, or a GeoJSON object as a dictionary. The values of the one
+  column in the rows (or else in the columns) are matched to any name or code of the places, in capitals or not and
+  with underscores for spaces;
+  those that match none are listed under the map. The boundaries are written into the page only when `map` is given.
+
+In the page, Julia Code gives the call of `pivot_table` for the layout made there, CSV saves the table shown, PNG and
+SVG the chart shown, and Reset Layout goes back to the layout the page was written with; the browser keeps the layout
+made in the page for the next time it opens.
 
 Values are kept as numbers when they are real numbers, and written as text otherwise: dates as `yyyy-mm-dd`, times
 of day as `yyyy-mm-dd HH:MM:SS`, `true` and `false` as text.
@@ -125,15 +196,28 @@ function assemble(names::Vector{String}, data::AbstractVector; rows = String[], 
 		source::AbstractString = "", hidden = String[], inclusions = Dict{String, Vector{String}}(),
 		exclusions = Dict{String, Vector{String}}(), row_order::AbstractString = "key_a_to_z",
 		col_order::AbstractString = "key_a_to_z", totals::Bool = true, menu_limit::Integer = 500,
-		missing_label::AbstractString = "missing", aggregators::AbstractDict = AGGREGATORS,
+		missing_label::AbstractString = "missing", date_parts = DATE_PARTS, map = nothing, aggregators::AbstractDict = AGGREGATORS,
 		internal::Vector{String} = String[], layout::AbstractDict = Dict{String, Any}())
 	isempty(names) && throw(ArgumentError("pivot_table: the table has no columns"))
 	allunique(names) || throw(ArgumentError("pivot_table: the column names are not unique"))
+	length(data) == length(names) || throw(ArgumentError("pivot_table: there are $(length(names)) names for $(length(data)) columns"))
 	visible = filter(!in(internal), names)
+	parts = [string(part) for part in date_parts]
+	for part in parts
+		part in DATE_PARTS || throw(ArgumentError("pivot_table: date_parts names \"$part\"; the parts are $(join(DATE_PARTS, ", "))"))
+	end
+	# The columns of dates, and the parts of each that the page derives, unless a column of the table has that name
+	dates = Dict{String, Vector{String}}()
+	for (name, column) in zip(names, data)
+		name in visible && isdates(column) || continue
+		derived = [part for part in parts if !(date_part_name(name, part) in names)]
+		isempty(derived) || (dates[name] = derived)
+	end
+	columns = vcat(visible, [date_part_name(name, part) for name in visible if haskey(dates, name) for part in dates[name]])
 	known(list, what) = begin
 		strings = [string(name) for name in list]
 		for name in strings
-			name in visible || throw(ArgumentError("pivot_table: $what names \"$name\", which is not a column of the table; the columns are $(join(visible, ", "))"))
+			name in columns || throw(ArgumentError("pivot_table: $what names \"$name\", which is not a column of the table; the columns are $(join(columns, ", "))"))
 		end
 		strings
 	end
@@ -142,6 +226,7 @@ function assemble(names::Vector{String}, data::AbstractVector; rows = String[], 
 	needed = aggregators[aggregator]
 	length(vals_) == needed || throw(ArgumentError("pivot_table: the aggregator \"$aggregator\" takes $needed column$(needed == 1 ? "" : "s") in vals, and vals has $(length(vals_))"))
 	renderer in RENDERERS || throw(ArgumentError("pivot_table: there is no renderer \"$renderer\"; the renderers are $(join(RENDERERS, ", "))"))
+	renderer == "Choropleth Map" && map === nothing && throw(ArgumentError("pivot_table: the renderer \"Choropleth Map\" needs the boundaries of its places: give map = :world, :us_states, a GeoJSON file or a GeoJSON object"))
 	row_order in ORDERS || throw(ArgumentError("pivot_table: row_order is one of $(join(ORDERS, ", "))"))
 	col_order in ORDERS || throw(ArgumentError("pivot_table: col_order is one of $(join(ORDERS, ", "))"))
 	menu_limit > 0 || throw(ArgumentError("pivot_table: menu_limit must be positive"))
@@ -155,9 +240,67 @@ function assemble(names::Vector{String}, data::AbstractVector; rows = String[], 
 		"hidden" => vcat(hidden_, internal), "inclusions" => filters(inclusions, "inclusions"), "exclusions" => filters(exclusions, "exclusions"),
 		"rowOrder" => String(row_order), "colOrder" => String(col_order), "totals" => totals, "menuLimit" => Int(menu_limit),
 		"unusedAttrsVertical" => 85, "preaggregated" => false, "hiddenFromDragDrop" => String[], "hiddenFromAggregators" => String[],
+		"dates" => dates, "dateParts" => parts,
 	)
+	if map !== nothing
+		boundaries, named = map_json(map)
+		options["map"] = boundaries
+		options["mapSource"] = named
+		haskey(MAP_AREAS, map) && (options["mapAreas"] = MAP_AREAS[map])
+		map isa Symbol && (options["mapView"] = MAP_VIEWS[map])
+	end
 	merge!(options, layout)
 	PivotTable(String(title), String(source), names, records, options)
+end
+
+# JSON written as it is, as the boundaries of a map read from a file
+struct RawJSON
+	text::String
+end
+
+raw_json(text::AbstractString) = RawJSON(replace(text, '<' => "\\u003c", '>' => "\\u003e", '&' => "\\u0026"))
+
+# The boundaries of a map as JSON for the page, with `<`, `>` and `&` written as escapes, which JSON allows only in
+# its strings, so that no `</script>` can end the script that holds them; and how Julia code names them
+function map_json(name::Symbol)
+	haskey(MAPS, name) || throw(ArgumentError("pivot_table: there is no map :$name; the maps are $(join(sort!([":$key" for key in keys(MAPS)]), ", ")), or give a GeoJSON file or object"))
+	(raw_json(read(joinpath(ASSETS, "maps", MAPS[name]), String)), ":$name")
+end
+function map_json(path::AbstractString)
+	isfile(path) || throw(ArgumentError("pivot_table: map names \"$path\", which is not a file"))
+	text = strip(read(path, String))
+	startswith(text, "{") && occursin("\"features\"", text) || throw(ArgumentError("pivot_table: \"$path\" is not a GeoJSON collection of features"))
+	(raw_json(text), String(path))
+end
+function map_json(geojson::AbstractDict)
+	haskey(geojson, "features") || throw(ArgumentError("pivot_table: the map is not a GeoJSON collection of features"))
+	(RawJSON(sprint(write_json, geojson)), "geojson")
+end
+map_json(other) = throw(ArgumentError("pivot_table: map is :world, :us_states, the path of a GeoJSON file or a GeoJSON object, not $(typeof(other))"))
+
+# The name of a part of a column of dates, as the page derives it: "date (Year)"
+date_part_name(column::AbstractString, part::AbstractString) = string(column, " (", part, ")")
+
+# The base column of a name that is a part of a column of dates, as "date" of "date (Year)", or nothing
+function date_part_base(name::AbstractString)
+	for part in DATE_PARTS
+		suffix = " (" * part * ")"
+		endswith(name, suffix) && return chop(name; tail = ncodeunits(suffix))
+	end
+	nothing
+end
+
+# A column of dates, or of dates and times, with missing values or not: at least one date and nothing else
+function isdates(column)
+	seen = false
+	for value in column
+		if value isa Union{Date, DateTime}
+			seen = true
+		elseif !(value === missing || value === nothing)
+			return false
+		end
+	end
+	seen
 end
 
 # A value as the page holds it: a finite real number stays a number, anything else becomes text
@@ -205,6 +348,11 @@ end
 write_json(io::IO, value::Bool) = print(io, value ? "true" : "false")
 write_json(io::IO, value::Int64) = print(io, value)
 write_json(io::IO, value::Float64) = print(io, json_number(value))
+write_json(io::IO, value::Integer) = write_json(io, Int64(value))
+write_json(io::IO, value::Real) = write_json(io, Float64(value))
+write_json(io::IO, ::Nothing) = print(io, "null")
+write_json(io::IO, value::Symbol) = write_json(io, string(value))
+write_json(io::IO, value::RawJSON) = print(io, value.text)
 function write_json(io::IO, value::AbstractVector)
 	print(io, '[')
 	for (i, element) in enumerate(value)
@@ -246,7 +394,17 @@ function html(page::PivotTable; assets::Union{Nothing, AbstractString} = nothing
 		end
 	end
 	print(io, "</head>\n<body>\n<div class=\"pitables-header\">\n<h1>", html_escape(page.title), "</h1>\n")
-	print(io, "<label><input type=\"checkbox\" id=\"pitables-totals\"> Totals</label>\n</div>\n")
+	print(io, "<label><input type=\"checkbox\" id=\"pitables-totals\"> Totals</label>\n")
+	print(io, "<span class=\"pitables-tools\">",
+		"<button type=\"button\" id=\"pitables-julia\" title=\"The call of pivot_table that writes a page starting with this layout\">Julia Code</button>",
+		"<button type=\"button\" id=\"pitables-csv\" title=\"Save the table shown as a CSV file\">CSV</button>",
+		"<button type=\"button\" id=\"pitables-png\" title=\"Save the chart shown as a PNG picture\" hidden>PNG</button>",
+		"<button type=\"button\" id=\"pitables-svg\" title=\"Save the chart shown as an SVG drawing\" hidden>SVG</button>",
+		"<button type=\"button\" id=\"pitables-reset\" title=\"Go back to the layout the page was written with\">Reset Layout</button>",
+		"</span>\n</div>\n")
+	print(io, "<div id=\"pitables-code\" class=\"pitables-code\" hidden><textarea readonly spellcheck=\"false\" aria-label=\"Julia code\"></textarea>",
+		"<div><button type=\"button\" id=\"pitables-copy\">Copy</button> <button type=\"button\" id=\"pitables-close\">Close</button> ",
+		"<span id=\"pitables-copied\"></span></div></div>\n")
 	isempty(page.source) || print(io, "<p class=\"pitables-source\">", html_escape(page.source), "</p>\n")
 	print(io, "<div id=\"pitables-output\"></div>\n")
 	print(io, "<script type=\"application/json\" id=\"pitables-data\">")

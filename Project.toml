@@ -1,6 +1,6 @@
 name = "PiTables"
 uuid = "5d84a0a5-adea-4665-8d2c-e2e1f4d1bf14"
-version = "0.1.1"
+version = "0.2.0"
 authors = ["Antonio Saragga Seabra"]
 
 [deps]

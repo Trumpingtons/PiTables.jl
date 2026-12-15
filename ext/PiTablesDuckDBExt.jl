@@ -71,6 +71,9 @@ function PiTables.pivot_table(db::Union{DuckDB.DB, DuckDB.Connection}, from::Abs
 	if haskey(REFUSED, aggregator)
 		throw(ArgumentError("pivot_table: the aggregator \"$aggregator\" $(REFUSED[aggregator]); for it, read the rows into Julia and give them to pivot_table as a table"))
 	end
+	if get(kwargs, :renderer, "Table") == "Box Plot"
+		throw(ArgumentError("pivot_table: the renderer \"Box Plot\" shows the values of each row, which the groups do not hold; for it, read the rows into Julia and give them to pivot_table as a table"))
+	end
 	relation = occursin(QUERY, from) ? "($from) AS pitables_source" : from
 	described = Tables.columntable(DBInterface.execute(db, "DESCRIBE SELECT * FROM $relation"))
 	columns = names_of(described.column_name)
@@ -79,7 +82,10 @@ function PiTables.pivot_table(db::Union{DuckDB.DB, DuckDB.Connection}, from::Abs
 		startswith(name, "pitables:") && throw(ArgumentError("pivot_table: the column \"$name\" starts with \"pitables:\", which the page keeps for its own columns"))
 	end
 	numeric = Set(name for (name, type) in zip(columns, types) if occursin(NUMERIC, type))
-	chosen = names_of(vcat(names_of(rows), names_of(cols), names_of(keys(inclusions)), names_of(keys(exclusions))))
+	# A part of a column of dates, as "date (Year)", is chosen through its column, which the page derives it from
+	base(name) = name in columns ? name : String(something(PiTables.date_part_base(name), name))
+	chosen = unique([base(name) for name in
+		names_of(vcat(names_of(rows), names_of(cols), names_of(keys(inclusions)), names_of(keys(exclusions))))])
 	dimensions_ = dimensions === nothing ?
 		[name for name in columns if !(name in numeric) || name in chosen] : names_of(dimensions)
 	measures_ = measures === nothing ?

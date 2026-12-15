@@ -36,6 +36,8 @@ end
 			"renderer" => "Bar Chart", "hidden" => [], "inclusions" => Dict(), "exclusions" => Dict("class" => ["2"]),
 			"rowOrder" => "key_a_to_z", "colOrder" => "key_a_to_z", "totals" => false, "menuLimit" => 500,
 			"unusedAttrsVertical" => 85, "preaggregated" => false, "hiddenFromDragDrop" => [], "hiddenFromAggregators" => [],
+			"dates" => Dict("boarded" => ["Year", "Quarter", "Month", "Month of Year", "Weekday"]),
+			"dateParts" => ["Year", "Quarter", "Month", "Month of Year", "Weekday"],
 		)
 		@test occursin("<title>Fares</title>", text)
 		@test sprint(show, MIME("text/plain"), page) == "PivotTable \"Fares\": 4 rows of 5 columns; Average, Bar Chart"
@@ -60,7 +62,7 @@ end
 		@test_throws ArgumentError pivot_table(table; aggregator = "Mode")
 		@test_throws ArgumentError pivot_table(table; aggregator = "Sum")
 		@test_throws ArgumentError pivot_table(table; aggregator = "Sum over Sum", vals = ["fare"])
-		@test_throws ArgumentError pivot_table(table; renderer = "Treemap")
+		@test_throws ArgumentError pivot_table(table; renderer = "Radar Chart")
 		@test_throws ArgumentError pivot_table(table; row_order = "random")
 		@test_throws ArgumentError pivot_table(table; inclusions = Dict("deck" => ["A"]))
 		@test_throws ArgumentError pivot_table([1, 2, 3])
@@ -78,7 +80,88 @@ end
 		@test count("<script src=\"pitables_assets/", text) == 5
 		@test sort(readdir(joinpath(folder, "pitables_assets"))) ==
 			["echarts.min.js", "jquery-ui.min.js", "jquery.min.js", "licenses", "pitables.css", "pitables.js", "pivot.min.css", "pivot.min.js"]
-		@test length(readdir(joinpath(folder, "pitables_assets", "licenses"))) == 5
+		@test length(readdir(joinpath(folder, "pitables_assets", "licenses"))) == 6
+	end
+
+	@testset "Parts of dates, the new renderers and the page's buttons" begin
+		# The parts of a column of dates are columns the layout and the filters can name
+		page = pivot_table(table; rows = ["boarded (Weekday)"], cols = ["boarded (Month)"], renderer = "Calendar Heatmap",
+			exclusions = Dict("boarded (Year)" => ["1911"]))
+		options = script_json(PiTables.html(page), "pitables-options")
+		@test (options["rows"], options["cols"], options["exclusions"]) == (["boarded (Weekday)"], ["boarded (Month)"], Dict("boarded (Year)" => ["1911"]))
+		# Only the parts asked for, none at all, and none that a column of the table already names
+		@test PiTables.html(pivot_table(table; date_parts = ["Year"])) |> (t -> script_json(t, "pitables-options")["dates"]) == Dict("boarded" => ["Year"])
+		@test PiTables.html(pivot_table(table; date_parts = String[])) |> (t -> script_json(t, "pitables-options")["dates"]) == Dict()
+		clash = merge(table, (; Symbol("boarded (Year)") => [1, 2, 3, 4]))
+		@test script_json(PiTables.html(pivot_table(clash)), "pitables-options")["dates"]["boarded"] == ["Quarter", "Month", "Month of Year", "Weekday"]
+		# Dates and times, and dates with missing values, have parts too; text that looks like a date has none
+		mixed = (stamp = [DateTime(2024, 1, 2, 10, 30), missing], day = Date[Date(2024, 5, 6), Date(2024, 5, 7)], text = ["2024-01-02", "2024-01-03"])
+		@test sort(collect(keys(script_json(PiTables.html(pivot_table(mixed)), "pitables-options")["dates"]))) == ["day", "stamp"]
+		@test_throws ArgumentError pivot_table(table; date_parts = ["Hour"])
+		@test_throws ArgumentError pivot_table(table; rows = ["fare (Year)"])
+		@test PiTables.date_part_base("boarded (Month of Year)") == "boarded"
+		@test PiTables.date_part_base("boarded") === nothing
+		# The new renderers, and the buttons of the page
+		for renderer in ["Treemap", "Sunburst", "Calendar Heatmap", "Box Plot"]
+			@test script_json(PiTables.html(pivot_table(table; renderer)), "pitables-options")["renderer"] == renderer
+		end
+		text = PiTables.html(pivot_table(table))
+		@test all(id -> occursin("id=\"pitables-$id\"", text), ["julia", "csv", "png", "svg", "reset", "code", "copy", "close"])
+	end
+
+	@testset "Choropleth maps" begin
+		states = (state = ["CALIFORNIA", "Texas", "NY", "Atlantis"], sales = [3, 2, 1, 4])
+		page = pivot_table(states; rows = ["state"], vals = ["sales"], aggregator = "Sum", renderer = "Choropleth Map", map = :us_states,
+			source = "Sales by state")
+		options = script_json(PiTables.html(page), "pitables-options")
+		@test page.source == "Sales by state" 
+		@test (length(options["map"]["features"]), options["mapSource"], sort(collect(keys(options["mapAreas"])))) == (51, ":us_states", ["Alaska", "Hawaii"])
+		@test Set(feature["properties"]["postal"] for feature in options["map"]["features"]) ⊇ Set(["CA", "TX", "NY", "DC", "AK", "HI"])
+		world = script_json(PiTables.html(pivot_table(states; map = :world)), "pitables-options")
+		@test (length(world["map"]["features"]), haskey(world, "mapAreas")) == (177, false)
+		@test any(feature -> feature["properties"]["iso_a3"] == "FRA", world["map"]["features"])
+		# Every map that ships, with its view; the regions at 1:50m keep the small states
+		counts = Dict(:world => 177, :us_states => 51, :europe => 56, :asia => 55, :africa => 57, :oceania => 25,
+			:north_america => 38, :central_america => 33, :south_america => 14, :uk => 12, :france => 18, :germany => 16,
+			:italy => 20, :russia => 85, :china => 32, :japan => 47, :india => 36, :canada => 13, :australia => 9, :brazil => 27)
+		@test Set(keys(PiTables.MAPS)) == Set(keys(counts))
+		for (name, count) in counts
+			options = script_json(PiTables.html(pivot_table(states; map = name)), "pitables-options")
+			@test (length(options["map"]["features"]), options["mapSource"], haskey(options, "mapView")) == (count, ":$name", true)
+		end
+		europe = script_json(PiTables.html(pivot_table(states; map = :europe)), "pitables-options")
+		@test Set(["Malta", "Monaco", "Andorra", "Liechtenstein", "San Marino", "Vatican", "Luxembourg"]) ⊆
+			Set(feature["properties"]["name"] for feature in europe["map"]["features"])
+		# The divisions of countries: the overseas regions of France beside the mainland, every place with its ISO code
+		# but those of the United Kingdom's regions of England, which have their ITL 1 and NUTS 1 codes
+		france = script_json(PiTables.html(pivot_table(states; map = :france)), "pitables-options")
+		@test sort(collect(keys(france["mapAreas"]))) == ["French Guiana", "Guadeloupe", "Martinique", "Mayotte", "Réunion"]
+		@test Set(feature["properties"]["name"] for feature in france["map"]["features"]) ⊇ keys(france["mapAreas"])
+		for name in (:france, :germany, :italy, :russia, :china, :japan, :india, :canada, :australia, :brazil)
+			features = script_json(PiTables.html(pivot_table(states; map = name)), "pitables-options")["map"]["features"]
+			@test all(feature -> haskey(feature["properties"], "iso_3166_2"), features) || name in (:china, :australia)
+		end
+		uk = script_json(PiTables.html(pivot_table(states; map = :uk)), "pitables-options")["map"]["features"]
+		@test sort([feature["properties"]["nuts1"] for feature in uk]) == ["UK" * letter for letter in "CDEFGHIJKLMN"]
+		russia = Dict(feature["properties"]["iso_3166_2"] => feature["properties"]["name"] for feature in
+			script_json(PiTables.html(pivot_table(states; map = :russia)), "pitables-options")["map"]["features"])
+		@test (russia["RU-MOW"], russia["RU-MOS"], russia["RU-ALT"]) == ("Moscow", "Moscow Oblast", "Altai Krai")
+		# A file, whose text that could end the script is written as escapes, and a GeoJSON object
+		file = tempname() * ".geojson"
+		write(file, """{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "A</script>B & C"}, "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}]}""")
+		text = PiTables.html(pivot_table(states; map = file))
+		@test !occursin("</script>B", text)
+		@test script_json(text, "pitables-options")["map"]["features"][1]["properties"]["name"] == "A</script>B & C"
+		@test script_json(text, "pitables-options")["mapSource"] == file
+		square = Dict("type" => "FeatureCollection", "features" => [Dict("type" => "Feature", "properties" => Dict("code" => "Q1"),
+			"geometry" => Dict("type" => "Polygon", "coordinates" => [[[0, 0], [1, 0], [1, 1], [0, 0]]]))])
+		@test script_json(PiTables.html(pivot_table(states; map = square)), "pitables-options")["map"]["features"][1]["properties"] == Dict("code" => "Q1")
+		# No boundaries in a page without a map, and no map without boundaries
+		@test !haskey(script_json(PiTables.html(pivot_table(states)), "pitables-options"), "map")
+		@test_throws ArgumentError pivot_table(states; renderer = "Choropleth Map")
+		@test_throws ArgumentError pivot_table(states; map = :mars)
+		@test_throws ArgumentError pivot_table(states; map = tempname())
+		@test_throws ArgumentError pivot_table(states; map = Dict("type" => "Point"))
 	end
 
 	@testset "Tables of DuckDB, reduced to groups" begin
@@ -110,6 +193,16 @@ end
 		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], vals = ["region"], aggregator = "Sum")
 		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], cols = ["year"], max_groups = 2)
 		@test_throws ArgumentError pivot_table(db, "shop"; dimensions = ["region"], measures = ["region"])
+		@test_throws ArgumentError pivot_table(db, "shop"; rows = ["region"], renderer = "Box Plot")
+		# A part of a column of dates is chosen through its column, which becomes a dimension; the page derives the part
+		DuckDB.DBInterface.execute(db, "CREATE TABLE days (day DATE, sales DOUBLE)")
+		DuckDB.DBInterface.execute(db, "INSERT INTO days VALUES ('2024-01-31', 1), ('2024-02-01', 2), ('2024-02-01', 4)")
+		dated = pivot_table(db, "days"; rows = ["day (Month)"], vals = ["sales"], aggregator = "Sum")
+		options = script_json(PiTables.html(dated), "pitables-options")
+		@test (options["rows"], options["dates"], options["hiddenFromAggregators"]) ==
+			(["day (Month)"], Dict("day" => ["Year", "Quarter", "Month", "Month of Year", "Weekday"]), ["day"])
+		@test sort(script_json(PiTables.html(dated), "pitables-data")[2:end]; by = first) ==
+			[["2024-01-31", "", 1, 1, 1, 1, 0, 1, 1], ["2024-02-01", "", 2, 2, 6, 3, 2, 2, 4]]
 		DuckDB.close(db)
 	end
 end

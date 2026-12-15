@@ -1,0 +1,11 @@
+The boundaries in the folder maps are from Natural Earth, version 5, https://www.naturalearthdata.com: world.geojson
+and us_states.geojson from the 1:110m Cultural Vectors (Admin 0 - Countries; Admin 1 - States, Provinces), and the
+maps of parts of the world from the 1:50m Admin 0 - Countries, simplified (Douglas-Peucker, 0.03 degrees) and clipped to
+the frame of each map, with the islands of Oceania west of the 180th meridian moved by 360 degrees of longitude; and the
+maps of countries from the 1:10m Admin 1 - States, Provinces, their divisions merged into regions for the United
+Kingdom, France and Italy, clipped to frames that leave out remote islets, simplified as a coverage, so that neighbours
+keep one border, and with the east of Russia moved by 360 degrees of longitude. PiTables.jl reduced them to a few
+names and codes and to coordinates of two or three decimals, and corrected the codes of Moscow and Moscow Oblast and
+the names of Altai Krai and Magadan.
+
+Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. Natural Earth is in the public domain.

@@ -58,8 +58,11 @@
    \fn{Pkg.Registry.add(url = "https://github.com/Trumpingtons/PollisRegistry.git")}\newline \fn{Pkg.add("PiTables")}}
   {\fn{test/runtests.jl}: 28 tests, among them the groups DuckDB makes of a table of five rows, against values worked
    by hand. A page of the Titanic's passengers made through DuckDB against the page of their rows: 855 cells of 15
-   aggregators, equal to 15 significant digits (page 3).}
+   aggregators, equal to 15 significant digits (section~\ref{sec:rows}, page~\pageref{sec:rows}).}
 
+\nmcontents
+
+\nmpart{The package and its page}
 \nmsection{Why a package}
 A pivot table summarises a table by the values of some of its columns, laid out in rows and columns, with the
 totals of each: the cross-tabulation that \nmcite{gray1997}{Gray et al. (1997)} made one operator of SQL. Its use lies
@@ -99,7 +102,7 @@ Charts & Bar Chart, Stacked Bar Chart, Horizontal Bar Chart, Horizontal Stacked 
 Scatter Chart, Multiple Pie Chart \\
 \end{valuetable}
 
-\newpage
+\nmpart{Using it}
 \nmsection{A worked example}
 \begin{footnotesize}
 \begin{verbatim}
@@ -154,8 +157,8 @@ Unique Values, First, Last and the two 80\% bounds need the rows themselves, and
 the reason. Only the dimensions can be dragged, and only the measures are offered to the aggregators. The counts beside
 the values in a filter menu are counts of groups, not of rows.
 
-\nmsection{What the checks show}
-\nmsub{The rows against the groups}
+\nmpart{What the checks show}
+\nmsection{The rows against the groups}\label{sec:rows}
 \fn{vignette/values.jl} writes the page of the 1,309 passengers' rows and the page of their 19 groups by class, sex and
 port of embarkation, with survival, age and fare as measures. Their cells, read in a browser with
 \fn{vignette/cells.js} on 15 December 2026:
@@ -176,7 +179,7 @@ All & & 1,309 & .3820 & .3820 & 14.4135 & 14.4135 \\
 without Southampton, the two pages give 855 cells, totals included; the largest difference between them is
 5.5\,×\,10\textsuperscript{\textminus15} of the value.
 
-\nmsub{Size and time}
+\nmsection{Size and time}
 \begin{valuetable}{@{}P{66mm} R R R@{}}
 Table & Rows & Groups & Data in the page \\ \midrule
 Titanic, the rows themselves & 1,309 & & 36,619 bytes \\
@@ -189,7 +192,7 @@ Trips that DuckDB makes, by zone and day & 10,000,000 & 350 & 34,707 bytes \\
 their 350 groups in 0.87 seconds, on an Apple M4 with 10 threads, Julia 1.13.4 and DuckDB.jl 2.0.1; the page, scripts
 included, takes 1.5 MB.
 
-\nmsub{Tests}
+\nmsection{Tests}
 The 28 tests of \fn{test/runtests.jl} check the data and layout a page holds; that values such as
 \fn{</script>}, \fn{\&} and \fn{<!--} stay in the data; how numbers that are not finite, big integers, symbols and
 dates are written; that layouts naming no column of the table, an aggregator or renderer that does not exist, or the
@@ -197,7 +200,8 @@ wrong number of values are refused; pages that hold their scripts and pages that
 groups of a table of five rows, worked by hand, the groups of a query, and the refusals of Median, of a dimension as a
 value, of more groups than \fn{max\_groups} and of a column as both dimension and measure.
 
-\nmsection{References}
+\nmbackmatter
+\nmbacksection{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
 \nmref{chan1983}{Chan, T. F., Golub, G. H. and LeVeque, R. J. (1983). Algorithms for computing the sample variance: analysis and recommendations. \emph{The American Statistician}, 37(3), 242--247. \nmdoi{10.1080/00031305.1983.10483115}}
 \nmref{gray1997}{Gray, J., Chaudhuri, S., Bosworth, A., Layman, A., Reichart, D., Venkatrao, M., Pellow, F. and Pirahesh, H. (1997). Data cube: a relational aggregation operator generalizing group-by, cross-tab, and sub-totals. \emph{Data Mining and Knowledge Discovery}, 1(1), 29--53. \nmdoi{10.1023/A:1009726021843}}

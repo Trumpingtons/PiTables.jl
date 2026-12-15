@@ -52,7 +52,7 @@ const RENDERERS = [
 	"Table", "Table Barchart", "Heatmap", "Row Heatmap", "Col Heatmap",
 	"Bar Chart", "Stacked Bar Chart", "Horizontal Bar Chart", "Horizontal Stacked Bar Chart",
 	"Line Chart", "Area Chart", "Scatter Chart", "Multiple Pie Chart",
-	"Treemap", "Sunburst", "Calendar Heatmap", "Box Plot", "Choropleth Map",
+	"Treemap", "Sunburst", "Calendar Heatmap", "Box Plot", "Waterfall Chart", "Choropleth Map",
 ]
 
 """
@@ -151,7 +151,9 @@ from menus.
 
 The renderers `"Treemap"` and `"Sunburst"` nest the rows, then the columns, sized by the cells' values, which add up as
 counts and sums do; `"Calendar Heatmap"` colours each day of a column of dates put alone in the columns or the rows;
-`"Box Plot"` shows the values of the column of the aggregator in each row, one box for each column key.
+`"Box Plot"` shows the values of the column of the aggregator in each row, one box for each column key;
+`"Waterfall Chart"` makes each row key (or column key, when the rows are empty) a step from the running total, rising or
+falling by its value, and ends with the total of the steps, which add up as counts and sums do.
 
 - `map`: the boundaries of a `"Choropleth Map"`, which colours each place by its total: `:world`, `:europe`,
   `:asia`, `:africa`, `:oceania`, `:north_america`, `:central_america`, `:south_america`, `:us_states`, or the

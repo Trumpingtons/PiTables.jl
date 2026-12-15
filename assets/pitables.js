@@ -363,6 +363,83 @@
 		};
 	}
 
+	var NEEDS_STEPS = 'Drag a column into the rows (or the columns): each of its values makes one step of the waterfall, and the steps add up to the total, as counts and sums do.';
+
+	// One bar for each row key (or column key, when the rows are empty), from the running total of the steps before it
+	// to that total with its own value, rising or falling, and a last bar from zero to the total of all the steps
+	function makeWaterfall() {
+		var RISE = '#3ba272';
+		var FALL = '#ee6666';
+		var TOTAL = '#5470c6';
+		return function (pivotData) {
+			var byRows = pivotData.rowAttrs.length > 0;
+			var keys = byRows ? pivotData.getRowKeys() : pivotData.getColKeys();
+			if (!keys.length || (!pivotData.rowAttrs.length && !pivotData.colAttrs.length)) {
+				return notice(NEEDS_STEPS);
+			}
+			var format = formatter(pivotData);
+			var categories = [];
+			var data = [];
+			var running = 0;
+			keys.forEach(function (key, i) {
+				var value = byRows ? cellValue(pivotData, key, []) : cellValue(pivotData, [], key);
+				value = value === null ? 0 : value;
+				categories.push(keyLabel(key, ''));
+				data.push({ value: [i, running, running + value, value], itemStyle: { color: value < 0 ? FALL : RISE } });
+				running += value;
+			});
+			categories.push('Total');
+			data.push({ value: [keys.length, 0, running, running], itemStyle: { color: TOTAL } });
+			var many = categories.length > 25;
+			var attributes = byRows ? pivotData.rowAttrs : pivotData.colAttrs;
+			var option = {
+				title: { text: aggregatorTitle(pivotData) + ' by ' + attributes.join('-') + ', and their total', left: 'center', textStyle: { fontSize: 14 } },
+				tooltip: {
+					formatter: function (item) {
+						var value = item.value;
+						var last = value[0] === keys.length;
+						return categories[value[0]] + ': ' + format(value[3]) + (last ? '' : ' (from ' + format(value[1]) + ' to ' + format(value[2]) + ')');
+					}
+				},
+				grid: { left: 80, right: 30, top: 50, bottom: categories.length > 12 ? 75 : 60, containLabel: false },
+				xAxis: { type: 'category', data: categories, name: attributes.join('-'), nameLocation: 'middle', nameGap: categories.length > 12 ? 45 : 30, axisLabel: many ? { rotate: 45, hideOverlap: true } : { interval: 0, rotate: categories.length > 12 ? 30 : 0 } },
+				yAxis: { type: 'value' },
+				series: [{
+					type: 'custom',
+					encode: { x: 0, y: [1, 2] },
+					data: data,
+					renderItem: function (params, api) {
+						var index = api.value(0);
+						var start = api.coord([index, api.value(1)]);
+						var end = api.coord([index, api.value(2)]);
+						var width = api.size([1, 0])[0] * 0.6;
+						var value = api.value(3);
+						var children = [{
+							type: 'rect',
+							shape: { x: start[0] - width / 2, y: Math.min(start[1], end[1]), width: width, height: Math.max(1, Math.abs(start[1] - end[1])) },
+							style: api.style(),
+							textContent: { style: { text: many ? '' : format(value), fontSize: 11, fill: '#333' } },
+							textConfig: { position: value < 0 ? 'bottom' : 'top' }
+						}];
+						if (index < keys.length) {
+							var next = api.coord([index + 1, api.value(2)]);
+							children.push({
+								type: 'line',
+								shape: { x1: start[0] + width / 2, y1: end[1], x2: next[0] - width / 2, y2: end[1] },
+								style: { stroke: '#9aa4ae', lineDash: [3, 3], lineWidth: 1 }
+							});
+						}
+						return { type: 'group', children: children };
+					}
+				}]
+			};
+			if (many) {
+				option.dataZoom = [{ type: 'inside', orient: 'horizontal' }];
+			}
+			return newChart(option);
+		};
+	}
+
 	// The dates of the one column of dates in the columns, or else in the rows, each with its total over the other
 	function datedValues(pivotData) {
 		function dated(keys) {
@@ -633,7 +710,8 @@
 		'Treemap': makeTreemap(),
 		'Sunburst': makeSunburst(),
 		'Calendar Heatmap': makeCalendarHeatmap(),
-		'Box Plot': makeBoxPlot()
+		'Box Plot': makeBoxPlot(),
+		'Waterfall Chart': makeWaterfall()
 	};
 	$.pivotUtilities.echarts_renderers = echartsRenderers;
 

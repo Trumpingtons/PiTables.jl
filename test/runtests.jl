@@ -102,7 +102,7 @@ end
 		@test PiTables.date_part_base("boarded (Month of Year)") == "boarded"
 		@test PiTables.date_part_base("boarded") === nothing
 		# The new renderers, and the buttons of the page
-		for renderer in ["Treemap", "Sunburst", "Calendar Heatmap", "Box Plot"]
+		for renderer in ["Treemap", "Sunburst", "Calendar Heatmap", "Box Plot", "Waterfall Chart"]
 			@test script_json(PiTables.html(pivot_table(table; renderer)), "pitables-options")["renderer"] == renderer
 		end
 		text = PiTables.html(pivot_table(table))

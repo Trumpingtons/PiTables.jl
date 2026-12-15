@@ -37,6 +37,9 @@
   \textcopyright\ 2026 \vignetteauthor\enspace·\enspace Licensed under \vignettelicense\enspace·\enspace\vignettedate
   \end{minipage}\hfill
   \begin{minipage}[b]{0.18\linewidth}\raggedleft\pollislogo{9mm}\par\vspace{2pt}{\footnotesize contact@pollis.org}\end{minipage}}
+% Figures numbered in their captions, each figure a block that a page break cannot split
+\newcounter{nmfigure}
+\newcommand{\nmfigcaption}[1]{\refstepcounter{nmfigure}{\small\color{soft}\textbf{Figure~\thenmfigure.} #1}}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
@@ -55,7 +58,7 @@
   {JSPlots.jl, by Stuart Baumann, has pivot tables of PivotTable.js among its many kinds of plot, made from DataFrames.
    PiTables.jl makes only pivot tables: from any Tables.jl table, with its charts drawn by ECharts and its scripts
    written into the page, and from tables of DuckDB, reduced to groups before they reach the page.}
-  {\package{PiTables}{https://github.com/Trumpingtons/PiTables.jl} 0.2.1, MIT:\newline
+  {\package{PiTables}{https://github.com/Trumpingtons/PiTables.jl} 0.2.2, MIT:\newline
    \fn{Pkg.Registry.add(url = "https://github.com/Trumpingtons/PollisRegistry.git")}\newline \fn{Pkg.add("PiTables")}}
   {\fn{test/runtests.jl}: 96 tests, among them the groups DuckDB makes of a table of five rows, against values worked
    by hand, and the places of all 20 maps. A page of the Titanic's passengers made through DuckDB against the page of their rows: 855 cells of 15
@@ -82,7 +85,7 @@ jQuery & 3.7.1 & what PivotTable.js is written on & MIT \\
 jQuery UI & 1.13.3 & dragging the columns & MIT \\
 PivotTable.js & 2.23.0 & the interface, the aggregators, the tables and the heatmaps & MIT \\
 Apache ECharts & 6.0.0 & the charts & Apache 2.0 \\
-\fn{pitables.js} & 0.2.1 & fourteen renderers of ECharts, the parts of dates, the buttons of the page, the Totals box, the filter menus under their column, the aggregators of groups & MIT \\
+\fn{pitables.js} & 0.2.2 & fourteen renderers of ECharts, the parts of dates, the buttons of the page, the Totals box, the filter menus under their column, the aggregators of groups & MIT \\
 Natural Earth & 5 & the boundaries of the 20 maps, written into a page only when it uses one & public domain \\
 The data & & the table and the starting layout, as two scripts of JSON & \\
 \end{valuetable}
@@ -134,8 +137,10 @@ the page shows under its title. In the page, \fn{pclass} and \fn{sex} can be dra
 \fn{embarked} into the rows, with no code.
 
 \begin{center}
+\begin{minipage}{\linewidth}\centering
 \includegraphics[width=0.82\linewidth]{titanic.png}\par\smallskip
-{\small\color{soft}The first page in a browser: the share of passengers who survived, by class and sex.}
+\nmfigcaption{The first page in a browser: the share of passengers who survived, by class and sex.}\label{fig:titanic}
+\end{minipage}
 \end{center}
 
 \nmsection{Maps, rings and steps}
@@ -154,34 +159,42 @@ ages = pivot_table(members; rows = ["Province"], vals = ["Age"], aggregator = "A
 boundaries: one of the 20 maps of Natural Earth (\nmcite{naturalearth}{Natural Earth, n.d.}) that ship with the
 package, or a GeoJSON file or object. A value finds its place by any name or code the place has, in English, in the
 country's language or as its ISO 3166-2 code, whatever its case, accents and hyphens; the values that name no place
-are listed under the map. The first map finds the 48 contiguous states of \nmcite{bls2026}{US Bureau of Labor
+are listed under the map. The first map of Figure~\ref{fig:maps} finds the 48 contiguous states of \nmcite{bls2026}{US Bureau of Labor
 Statistics (2026)} by their postal codes: in April 2020, unemployment ran from 5.1\% in Wyoming to 30.5\% in Nevada.
 The second is the example table of PivotTable.js, the 308 members of the House of Commons of Canada in 2012, whose
 average age ran from 45.1 years in Quebec to 57.8 in Prince Edward Island; the table groups the members for the three
 territories as Territories, which is no place of the map, and so is left out.
 
 \begin{center}
-\includegraphics[width=0.49\linewidth]{states.png}\hfill\includegraphics[width=0.49\linewidth]{canada.png}\par\smallskip
-{\small\color{soft}Unemployment by state, April 2020, and the average age of the members of Parliament by province.}
+\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.8\linewidth]{states.png}\par\medskip
+\includegraphics[width=0.8\linewidth]{canada.png}\par\smallskip
+\nmfigcaption{Unemployment by state, April 2020 (above), and the average age of the members of Parliament by
+province, 2012 (below), in their pages.}\label{fig:maps}
+\end{minipage}
 \end{center}
 
-\noindent Treemap and Sunburst nest the rows, then the columns, each place sized by its value. Below, the Titanic's
+\noindent Treemap and Sunburst nest the rows, then the columns, each place sized by its value. In Figure~\ref{fig:steps}, the Titanic's
 passengers by class and sex in the rows and fate in the columns, with Count: the inner ring holds the three classes,
 the outer ring those who survived and those who died. Waterfall Chart makes each row a step from the total of the
-steps before it, rising or falling by its value, and ends with their total. Below, the change in the payroll
+steps before it, rising or falling by its value, and ends with their total. Below them, the change in the payroll
 employment of the 48 states from each month of 2020 to the next: 20.9 million jobs lost in April, 9.2 million fewer in
 December than in January.
-
-\begin{center}
-\includegraphics[height=60mm]{sunburst.png}\hfill\includegraphics[height=60mm]{waterfall.png}\par\smallskip
-{\small\color{soft}The Titanic's passengers by class, sex and fate, and the change in payroll employment, 2020.}
-\end{center}
 
 \noindent Calendar Heatmap colours the days of a column of dates, and Box Plot shows the values in each cell. Each
 column of dates also gives its year, quarter, month, month of the year and weekday as columns of the page, to drag and
 filter as the others. Above the table, Julia Code gives the call of \fn{pivot\_table} that writes the layout on
 screen; CSV saves the table, PNG and SVG the chart; and the page keeps the last layout in the browser, until Reset
 Layout returns it to the one written in the page.
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.8\linewidth]{sunburst.png}\par\medskip
+\includegraphics[width=0.8\linewidth]{waterfall.png}\par\smallskip
+\nmfigcaption{The Titanic's passengers by class, sex and fate (above), and the change in payroll employment from
+each month of 2020 to the next, in thousands (below), in their pages.}\label{fig:steps}
+\end{minipage}
+\end{center}
 
 \nmsection{Tables of DuckDB}
 With DuckDB.jl loaded, \fn{pivot\_table(db, from)} takes a table, a view, a query that starts with \fn{SELECT},

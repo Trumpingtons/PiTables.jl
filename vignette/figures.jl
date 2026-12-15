@@ -35,8 +35,8 @@ save_html(rings, joinpath(folder, "sunburst.html"))
 year = sort!(filter(m -> Dates.year(m) == 2020, unique(states.month)))
 employed(m) = sum(states.payroll[i] for i in eachindex(states.month) if states.month[i] == m)
 changes = (month = [Dates.format(year[i], "yyyy-mm") for i in 2:length(year)],
-	change = [employed(year[i]) - employed(year[i - 1]) for i in 2:length(year)])
-steps = pivot_table(changes; rows = ["month"], vals = ["change"], aggregator = "Sum", renderer = "Waterfall Chart",
+	change = [round(Int, employed(year[i]) - employed(year[i - 1])) for i in 2:length(year)])
+steps = pivot_table(changes; rows = ["month"], vals = ["change"], aggregator = "Integer Sum", renderer = "Waterfall Chart",
 	title = "Payroll Employment, 2020", source = "US Bureau of Labor Statistics, Current Employment Statistics")
 save_html(steps, joinpath(folder, "waterfall.html"))
 println("The change from January to December 2020: ", round(sum(changes.change); digits = 1), " thousand; April: ",

@@ -392,6 +392,12 @@
 			data.push({ value: [keys.length, 0, running, running], itemStyle: { color: TOTAL } });
 			var many = categories.length > 25;
 			var attributes = byRows ? pivotData.rowAttrs : pivotData.colAttrs;
+			// The room of each step, against the widest name and value, for tilting the names and dropping the values
+			// that would run into each other
+			var slot = (chartSize().width - 110) / categories.length;
+			var widest = function (texts) { return Math.max.apply(null, texts.map(function (text) { return String(text).length; })) * 6.5; };
+			var tilt = !many && widest(categories) > slot - 6;
+			var labelled = !many && widest(data.map(function (item) { return format(item.value[3]); })) <= slot + 4;
 			var option = {
 				title: { text: aggregatorTitle(pivotData) + ' by ' + attributes.join('-') + ', and their total', left: 'center', textStyle: { fontSize: 14 } },
 				tooltip: {
@@ -401,8 +407,8 @@
 						return categories[value[0]] + ': ' + format(value[3]) + (last ? '' : ' (from ' + format(value[1]) + ' to ' + format(value[2]) + ')');
 					}
 				},
-				grid: { left: 80, right: 30, top: 50, bottom: categories.length > 12 ? 75 : 60, containLabel: false },
-				xAxis: { type: 'category', data: categories, name: attributes.join('-'), nameLocation: 'middle', nameGap: categories.length > 12 ? 45 : 30, axisLabel: many ? { rotate: 45, hideOverlap: true } : { interval: 0, rotate: categories.length > 12 ? 30 : 0 } },
+				grid: { left: 80, right: 30, top: 50, bottom: tilt ? 80 : 60, containLabel: false },
+				xAxis: { type: 'category', data: categories, name: attributes.join('-'), nameLocation: 'middle', nameGap: tilt ? 55 : 30, axisLabel: many ? { rotate: 45, hideOverlap: true } : { interval: 0, rotate: tilt ? 40 : 0 } },
 				yAxis: { type: 'value' },
 				series: [{
 					type: 'custom',
@@ -418,7 +424,7 @@
 							type: 'rect',
 							shape: { x: start[0] - width / 2, y: Math.min(start[1], end[1]), width: width, height: Math.max(1, Math.abs(start[1] - end[1])) },
 							style: api.style(),
-							textContent: { style: { text: many ? '' : format(value), fontSize: 11, fill: '#333' } },
+							textContent: { style: { text: labelled ? format(value) : '', fontSize: 11, fill: '#333' } },
 							textConfig: { position: value < 0 ? 'bottom' : 'top' }
 						}];
 						if (index < keys.length) {

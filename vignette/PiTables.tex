@@ -3,40 +3,18 @@
 % The sizes and times come from values.jl, run on the day the text names; the cells of the two Titanic pages were read
 % in a browser with cells.js, and titanic.png is pages/rows.html as a browser shows it. figures.jl writes the pages of
 % states.png, canada.png, sunburst.png and waterfall.png, each the chart of its page in a browser.
-\input{vignette_style}
+\documentclass{pollis}
+\title{PiTables: interactive pivot tables in Julia}
+\subtitle{Pivot tables of any Tables.jl table or DuckDB query, in a standalone page that works offline in any browser,
+   laid out with the mouse}
+\kicker{Pivot Tables}
+\series{Domain Packages}
+\author{2026 Antonio Saragga Seabra}
+\date{15 December 2026}
+\license{MIT}
+\contact{contact@pollis.org}
+\credit{Package written and checked with Claude Code (Anthropic) in Pollis.}
 
-% A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
-\renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{15 December 2026}
-\renewcommand{\vignettelicense}{MIT}
-\fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
-\renewcommand{\nmhead}[3]{%
-  \renewcommand{\nmtheme}{#1}%
-  \thispagestyle{fancy}%
-  \begin{minipage}[c]{13mm}\pollislogo{11mm}\end{minipage}%
-  \begin{minipage}[c]{\dimexpr\linewidth-13mm\relax}
-    {\color{navy}\Large\bfseries Pollis}\enspace{\color{soft}Domain Packages}\hfill
-    {\color{deepamber}\small\bfseries\MakeUppercase{#1}}
-  \end{minipage}\par\vspace{7mm}
-  {\color{navy}\fontsize{22}{26}\selectfont\bfseries #2}\par\vspace{4pt}
-  {\color{soft}\large #3}\par\vspace{5mm}}
-\renewcommand{\factsheet}[4]{%
-  \begin{tcolorbox}[enhanced, colback=pale, colframe=pale, boxrule=0pt, sharp corners,
-    left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small]
-  \begin{tabularx}{\linewidth}{@{}>{\leavevmode\bfseries\color{navy}}p{27mm}>{\leavevmode}X@{}}
-  In Pollis & #1\\
-  Missing in Julia & #2\\
-  Package & #3\\
-  Tests & #4
-  \end{tabularx}
-  \end{tcolorbox}}
-\renewcommand{\nmcredit}{%
-  \par\vfill
-  \begin{minipage}[b]{0.78\linewidth}\footnotesize\color{soft}
-  Package written and checked with Claude Code (Anthropic) in Pollis.\par
-  \textcopyright\ 2026 \vignetteauthor\enspace·\enspace Licensed under \vignettelicense\enspace·\enspace\vignettedate
-  \end{minipage}\hfill
-  \begin{minipage}[b]{0.18\linewidth}\raggedleft\pollislogo{9mm}\par\vspace{2pt}{\footnotesize contact@pollis.org}\end{minipage}}
 % Figures numbered in their captions, each figure a block that a page break cannot split
 \newcounter{nmfigure}
 \newcommand{\nmfigcaption}[1]{\refstepcounter{nmfigure}{\small\color{soft}\textbf{Figure~\thenmfigure.} #1}}
@@ -47,27 +25,26 @@
 \begin{document}
 \emergencystretch=3em
 
-\nmhead{Pivot Tables}
-  {PiTables: interactive pivot tables in Julia}
-  {Pivot tables of any Tables.jl table or DuckDB query, in a standalone page that works offline in any browser,
-   laid out with the mouse}
+\maketitle
 
-\factsheet
-  {Powers the page Explore\gt Descriptive and Online Statistics\gt Interactive Pivot Tables, whose code writes a pivot
-   table of a dataset of PollisDatasets.jl and opens it in Pollis' browser.}
-  {JSPlots.jl, by Stuart Baumann, has pivot tables of PivotTable.js among its many kinds of plot, made from DataFrames.
-   PiTables.jl makes only pivot tables: from any Tables.jl table, with its charts drawn by ECharts and its scripts
-   written into the page, and from tables of DuckDB, reduced to groups before they reach the page.}
-  {\package{PiTables}{https://github.com/Trumpingtons/PiTables.jl} 0.2.2, MIT:\newline
-   \fn{Pkg.Registry.add(url = "https://github.com/Trumpingtons/PollisRegistry.git")}\newline \fn{Pkg.add("PiTables")}}
-  {\fn{test/runtests.jl}: 107 tests, among them the groups DuckDB makes of a table of five rows, against values worked
-   by hand, and the places of all 20 maps. A page of the Titanic's passengers made through DuckDB against the page of their rows: 855 cells of 15
-   aggregators, equal to 15 significant digits (section~\ref{sec:rows}, page~\pageref{sec:rows}).}
+\begin{factsheet}
+\fact{In Pollis}{Powers the page Explore\gt Descriptive and Online Statistics\gt Interactive Pivot Tables, whose code writes a pivot
+  table of a dataset of PollisDatasets.jl and opens it in Pollis' browser.}
+\fact{Missing in Julia}{JSPlots.jl, by Stuart Baumann, has pivot tables of PivotTable.js among its many kinds of plot, made from DataFrames.
+  PiTables.jl makes only pivot tables: from any Tables.jl table, with its charts drawn by ECharts and its scripts
+  written into the page, and from tables of DuckDB, reduced to groups before they reach the page.}
+\fact{Package}{\package{PiTables}{https://github.com/Trumpingtons/PiTables.jl} 0.2.2, MIT:\newline
+  \fn{Pkg.Registry.add(url = "https://github.com/Trumpingtons/PollisRegistry.git")}\newline \fn{Pkg.add("PiTables")}}
+\fact{Tests}{\fn{test/runtests.jl}: 107 tests, among them the groups DuckDB makes of a table of five rows, against values worked
+  by hand, and the places of all 20 maps. A page of the Titanic's passengers made through DuckDB against the page of their rows: 855 cells of 15
+  aggregators, equal to 15 significant digits (section~\ref{sec:rows}, page~\pageref{sec:rows}).}
+\end{factsheet}
 
-\nmcontents
+\tableofcontents
+\mainmatter
 
-\nmpart{The package and its page}
-\nmsection{Why a package}
+\part{The package and its page}
+\section{Why a package}
 A pivot table summarises a table by the values of some of its columns, laid out in rows and columns, with the
 totals of each: the cross-tabulation that \nmcite{gray1997}{Gray et al. (1997)} made one operator of SQL. Its use lies
 in changing the layout until the table shows what one is looking for, and that is quicker with the mouse than with
@@ -78,7 +55,7 @@ the table, adds charts drawn by Apache ECharts (\nmcite{li2018}{Li et al., 2018}
 which needs no server and no network. For tables too large for a page, DuckDB
 (\nmcite{raasveldt2019}{Raasveldt and Mühleisen, 2019}) first reduces the rows to groups.
 
-\nmsection{What is in a page}
+\section{What is in a page}
 \begin{valuetable}{@{}P{30mm} P{14mm} L P{18mm}@{}}
 Part & Version & Role & Licence \\ \midrule
 jQuery & 3.7.1 & what PivotTable.js is written on & MIT \\
@@ -99,7 +76,7 @@ of the package's, and the page loads ECharts from jsDelivr where that copy is no
 that holds every script.
 In a notebook, a pivot table shows as its page, in a frame of its own.
 
-\nmsub{Aggregators and renderers}
+\subsection{Aggregators and renderers}
 \begin{valuetable}{@{}P{24mm} L@{}}
 Kind & Names \\ \midrule
 Aggregators & Count, Count Unique Values, List Unique Values, Sum, Integer Sum, Average, Median, Sample Variance,
@@ -112,8 +89,8 @@ Maps & Choropleth Map, of the world, seven parts of it, the US states, or the di
 Germany, Italy, Russia, China, Japan, India, Canada, Australia and Brazil; or of any GeoJSON \\
 \end{valuetable}
 
-\nmpart{Using it}
-\nmsection{A worked example}
+\part{Using it}
+\section{A worked example}
 \begin{footnotesize}
 \begin{verbatim}
 using PiTables, PollisDatasets
@@ -146,7 +123,7 @@ the page shows under its title. In the page, \fn{pclass} and \fn{sex} can be dra
 \end{minipage}
 \end{center}
 
-\nmsection{Maps, rings and steps}
+\section{Maps, rings and steps}
 \begin{footnotesize}
 \begin{verbatim}
 states = dataset("us_states_monthly")
@@ -199,7 +176,7 @@ each month of 2020 to the next, in thousands (below), in their pages.}\label{fig
 \end{minipage}
 \end{center}
 
-\nmsection{Tables of DuckDB}
+\section{Tables of DuckDB}
 With DuckDB.jl loaded, \fn{pivot\_table(db, from)} takes a table, a view, a query that starts with \fn{SELECT},
 \fn{WITH}, \fn{FROM} or \fn{VALUES}, or a table function, as \fn{read\_parquet('trips.parquet')} for a file of Parquet.
 Its columns are of two kinds. The dimensions are those the page pivots and filters by: by default, the columns that are not
@@ -222,8 +199,8 @@ Unique Values, First, Last and the two 80\% bounds need the rows themselves, and
 the reason. Only the dimensions can be dragged, and only the measures are offered to the aggregators. The counts beside
 the values in a filter menu are counts of groups, not of rows.
 
-\nmpart{What the checks show}
-\nmsection{The rows against the groups}\label{sec:rows}
+\part{What the checks show}
+\section{The rows against the groups}\label{sec:rows}
 \fn{vignette/values.jl} writes the page of the 1,309 passengers' rows and the page of their 19 groups by class, sex and
 port of embarkation, with survival, age and fare as measures. Their cells, read in a browser with
 \fn{vignette/cells.js} on 15 December 2026:
@@ -244,7 +221,7 @@ All & & 1,309 & .3820 & .3820 & 14.4135 & 14.4135 \\
 without Southampton, the two pages give 855 cells, totals included; the largest difference between them is
 5.5\,×\,10\textsuperscript{\textminus15} of the value.
 
-\nmsection{Size and time}
+\section{Size and time}
 \begin{valuetable}{@{}P{66mm} R R R@{}}
 Table & Rows & Groups & Data in the page \\ \midrule
 Titanic, the rows themselves & 1,309 & & 36,619 bytes \\
@@ -257,7 +234,7 @@ Trips that DuckDB makes, by zone and day & 10,000,000 & 350 & 34,707 bytes \\
 their 350 groups in 0.87 seconds, on an Apple M4 with 10 threads, Julia 1.13.4 and DuckDB.jl 2.0.1; the page, scripts
 included, takes 1.5 MB.
 
-\nmsection{Tests}
+\section{Tests}
 The 107 tests of \fn{test/runtests.jl} check the data and layout a page holds; that values such as
 \fn{</script>}, \fn{\&} and \fn{<!--} stay in the data; how numbers that are not finite, big integers, symbols and
 dates are written; that layouts naming no column of the table, an aggregator or renderer that does not exist, or the
@@ -270,8 +247,8 @@ its places; the overseas regions of France beside the mainland, the codes of the
 corrected codes of Moscow and Moscow Oblast; and a GeoJSON file whose text could end the script, and a GeoJSON
 object.
 
-\nmbackmatter
-\nmbacksection{References}
+\backmatter
+\section{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
 \nmref{chan1983}{Chan, T. F., Golub, G. H. and LeVeque, R. J. (1983). Algorithms for computing the sample variance: analysis and recommendations. \emph{The American Statistician}, 37(3), 242--247. \nmdoi{10.1080/00031305.1983.10483115}}
 \nmref{gray1997}{Gray, J., Chaudhuri, S., Bosworth, A., Layman, A., Reichart, D., Venkatrao, M., Pellow, F. and Pirahesh, H. (1997). Data cube: a relational aggregation operator generalizing group-by, cross-tab, and sub-totals. \emph{Data Mining and Knowledge Discovery}, 1(1), 29--53. \nmdoi{10.1023/A:1009726021843}}
@@ -283,5 +260,5 @@ object.
 \nmref{bls2026}{US Bureau of Labor Statistics (2026). Local Area Unemployment Statistics and Current Employment Statistics (State and Area), as FRED publishes them, vintage of November 2026. In PollisDatasets.jl, \fn{us\_states\_monthly}. \href{https://www.bls.gov}{\color{pblue}bls.gov}}
 }
 
-\nmcredit
+\makecredit
 \end{document}

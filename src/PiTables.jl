@@ -16,6 +16,24 @@ const ASSETS = joinpath(dirname(@__DIR__), "assets")
 
 """The scripts of the page, in the order they load: jQuery, jQuery UI, PivotTable.js, ECharts, then the page's own."""
 const SCRIPTS = ["jquery.min.js", "jquery-ui.min.js", "pivot.min.js", "echarts.min.js", "pitables.js"]
+
+# The version of ECharts in assets, which a page that links another copy loads from jsDelivr when that copy is missing
+const ECHARTS_VERSION = "6.0.0"
+
+"""The copy of ECharts that Pollis gives its Julia sessions as `POLLIS_ECHARTS`, when there is one, else `nothing`."""
+function pollis_echarts()
+	file = get(ENV, "POLLIS_ECHARTS", "")
+	isempty(file) || !isfile(file) ? nothing : file
+end
+
+"""The address of `echarts`: a link as it is, a path as a `file://` address with the characters it cannot hold encoded."""
+function echarts_url(echarts::AbstractString)
+	occursin(r"^(https?|file)://"i, echarts) && return echarts
+	unreserved(c) = isascii(c) && (isletter(c) || isdigit(c) || c in "/:-_.~")
+	path = replace(abspath(echarts), '\\' => '/')
+	encoded = join(unreserved(c) ? string(c) : join("%" * uppercase(string(b; base = 16, pad = 2)) for b in codeunits(string(c))) for c in path)
+	startswith(encoded, "/") ? "file://" * encoded : "file:///" * encoded
+end
 const STYLES = ["pivot.min.css", "pitables.css"]
 
 """
@@ -379,12 +397,15 @@ function html_escape(text::AbstractString)
 end
 
 """
-    html(page::PivotTable; assets = nothing)
+    html(page::PivotTable; assets = nothing, echarts = nothing)
 
 The HTML of the page. With `assets = nothing`, the scripts and styles are written into the page, which then works
-alone, offline; with a path, relative to the page, the page links to them there instead.
+alone, offline; with a path, relative to the page, the page links to them there instead. With `echarts`, a path or an
+address of ECharts, the page links that copy in place of the package's own, and loads ECharts $(ECHARTS_VERSION) from
+jsDelivr when the copy is not there.
 """
-function html(page::PivotTable; assets::Union{Nothing, AbstractString} = nothing)
+function html(page::PivotTable; assets::Union{Nothing, AbstractString} = nothing,
+		echarts::Union{Nothing, AbstractString} = nothing)
 	io = IOBuffer()
 	print(io, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
 	print(io, "<meta name=\"generator\" content=\"PiTables.jl\">\n<title>", html_escape(page.title), "</title>\n")
@@ -415,7 +436,11 @@ function html(page::PivotTable; assets::Union{Nothing, AbstractString} = nothing
 	write_json(io, page.options)
 	print(io, "</script>\n")
 	for script in SCRIPTS
-		if assets === nothing
+		if script == "echarts.min.js" && echarts !== nothing
+			print(io, "<script src=\"", html_escape(echarts_url(echarts)), "\"></script>\n")
+			print(io, "<script>window.echarts || document.write('<script src=\"https://cdn.jsdelivr.net/npm/echarts@",
+				ECHARTS_VERSION, "/dist/echarts.min.js\"><\\/script>')</script>\n")
+		elseif assets === nothing
 			print(io, "<script>\n", read(joinpath(ASSETS, script), String), "\n</script>\n")
 		else
 			print(io, "<script src=\"", html_escape(assets * "/" * script), "\"></script>\n")
@@ -426,27 +451,33 @@ function html(page::PivotTable; assets::Union{Nothing, AbstractString} = nothing
 end
 
 """
-    save_html(page::PivotTable, path; inline = true)
+    save_html(page::PivotTable, path; inline = true, echarts)
 
 Writes the page to `path` and returns `path`. With `inline = true`, the page holds its scripts and works alone,
 offline, in any browser. With `inline = false`, the scripts and styles are copied to the folder `pitables_assets`
 beside it, with their licences, and the page links to them: smaller pages that share one copy.
+
+In Pollis, `echarts` is Pollis' own copy of ECharts, which the page links in place of the package's, and which it
+loads from jsDelivr when opened where that copy is not; elsewhere it is `nothing`, the package's copy. Give
+`echarts = nothing` for a page that holds every script, to be read offline on another computer.
 """
-function save_html(page::PivotTable, path::AbstractString; inline::Bool = true)
+function save_html(page::PivotTable, path::AbstractString; inline::Bool = true,
+		echarts::Union{Nothing, AbstractString} = pollis_echarts())
 	folder = dirname(abspath(path))
 	mkpath(folder)
 	if inline
-		write(path, html(page))
+		write(path, html(page; echarts))
 	else
 		target = joinpath(folder, "pitables_assets")
 		mkpath(joinpath(target, "licenses"))
 		for file in vcat(SCRIPTS, STYLES)
+			file == "echarts.min.js" && echarts !== nothing && continue
 			cp(joinpath(ASSETS, file), joinpath(target, file); force = true)
 		end
 		for file in readdir(joinpath(ASSETS, "licenses"))
 			cp(joinpath(ASSETS, "licenses", file), joinpath(target, "licenses", file); force = true)
 		end
-		write(path, html(page; assets = "pitables_assets"))
+		write(path, html(page; assets = "pitables_assets", echarts))
 	end
 	path
 end

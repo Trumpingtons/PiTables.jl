@@ -71,16 +71,41 @@ end
 	@testset "Pages that hold their scripts, and pages that link to them" begin
 		folder = mktempdir()
 		page = pivot_table(table; rows = ["class"])
-		alone = save_html(page, joinpath(folder, "alone.html"))
+		alone = withenv(() -> save_html(page, joinpath(folder, "alone.html")), "POLLIS_ECHARTS" => nothing)
 		text = read(alone, String)
 		@test !occursin("<script src=", text)
 		@test occursin(read(joinpath(PiTables.ASSETS, "pitables.js"), String), text)
-		linked = save_html(page, joinpath(folder, "linked.html"); inline = false)
+		linked = save_html(page, joinpath(folder, "linked.html"); inline = false, echarts = nothing)
 		text = read(linked, String)
 		@test count("<script src=\"pitables_assets/", text) == 5
 		@test sort(readdir(joinpath(folder, "pitables_assets"))) ==
 			["echarts.min.js", "jquery-ui.min.js", "jquery.min.js", "licenses", "pitables.css", "pitables.js", "pivot.min.css", "pivot.min.js"]
 		@test length(readdir(joinpath(folder, "pitables_assets", "licenses"))) == 6
+	end
+
+	@testset "Pollis' copy of ECharts in place of the package's" begin
+		folder = mktempdir()
+		page = pivot_table(table; rows = ["class"])
+		own = joinpath(folder, "my charts", "echarts.min.js")
+		mkpath(dirname(own))
+		write(own, "")
+		text = withenv(() -> read(save_html(page, joinpath(folder, "pollis.html")), String), "POLLIS_ECHARTS" => own)
+		@test occursin("<script src=\"file://" * replace(abspath(own), " " => "%20") * "\"></script>", text)
+		@test occursin("https://cdn.jsdelivr.net/npm/echarts@$(PiTables.ECHARTS_VERSION)/dist/echarts.min.js", text)
+		@test !occursin(read(joinpath(PiTables.ASSETS, "echarts.min.js"), String), text)
+		@test occursin(read(joinpath(PiTables.ASSETS, "pitables.js"), String), text)
+		# A copy that is not there, and a page asked to hold every script
+		@test withenv(() -> PiTables.pollis_echarts(), "POLLIS_ECHARTS" => joinpath(folder, "none.js")) === nothing
+		text = withenv(() -> read(save_html(page, joinpath(folder, "alone.html"); echarts = nothing), String), "POLLIS_ECHARTS" => own)
+		@test !occursin("<script src=", text)
+		# An address as it is, and linked pages that copy no ECharts of their own
+		@test occursin("<script src=\"https://example.org/echarts.js\">", PiTables.html(page; echarts = "https://example.org/echarts.js"))
+		linked = withenv(() -> read(save_html(page, joinpath(folder, "linked", "page.html"); inline = false), String), "POLLIS_ECHARTS" => own)
+		@test count("<script src=\"pitables_assets/", linked) == 4
+		@test !isfile(joinpath(folder, "linked", "pitables_assets", "echarts.min.js"))
+		# In a notebook, the page holds its own copy, which a frame of the notebook can load
+		@test occursin("echarts", withenv(() -> sprint(show, MIME("text/html"), page), "POLLIS_ECHARTS" => own))
+		@test !occursin("file://", withenv(() -> sprint(show, MIME("text/html"), page), "POLLIS_ECHARTS" => own))
 	end
 
 	@testset "Parts of dates, the new renderers and the page's buttons" begin

@@ -16,6 +16,4 @@ With [DuckDB.jl](https://github.com/duckdb/duckdb) loaded, `pivot_table(db, "sal
 
 The interface is [PivotTable.js](https://github.com/nicolaskruchten/pivottable) by Nicolas Kruchten, and the charts are drawn by [Apache ECharts](https://echarts.apache.org); both, with jQuery and jQuery UI, ship with the package under their licences, in `assets/licenses`. In Pollis, saved pages link Pollis' ECharts; `echarts = nothing` keeps the package's. [JSPlots.jl](https://github.com/s-baumann/JSPlots.jl) by Stuart Baumann showed how well PivotTable.js serves Julia.
 
-[The vignette](vignette/PiTables.tex) has an example and checks.
-
 PiTables.jl is MIT-licensed.

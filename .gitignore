@@ -4,3 +4,4 @@
 /vignette/*.pdf
 # The vignette and its Companion are written outside the repository until they are ready
 vignette/
+.DS_Store
